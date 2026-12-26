@@ -1,0 +1,21 @@
+{
+  "functions": {
+    "api/**/*.ts": {
+      "maxDuration": 60
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/__/auth/:path*",
+      "destination": "https://gen-lang-client-0126827952.firebaseapp.com/__/auth/:path*"
+    },
+    {
+      "source": "/__/firebase/init.json",
+      "destination": "https://gen-lang-client-0126827952.firebaseapp.com/__/firebase/init.json"
+    },
+    {
+      "source": "/((?!api/|__/).*)",
+      "destination": "/index.html"
+    }
+  ]
+}

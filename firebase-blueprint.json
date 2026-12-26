@@ -1,0 +1,172 @@
+{
+  "entities": {
+    "User": {
+      "title": "User Profile",
+      "description": "User profile and settings",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string" },
+        "name": { "type": "string" },
+        "photoUrl": { "type": "string" },
+        "currency": { "type": "string" },
+        "financeLimit": { "type": "number" },
+        "createdAt": { "type": "number" },
+        "lastLogin": { "type": "number" }
+      },
+      "required": ["email", "createdAt"]
+    },
+    "Habit": {
+      "title": "Habit",
+      "description": "A habit tracked by the user",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "frequency": { "type": "string" },
+        "timeOfDay": { "type": "string" },
+        "icon": { "type": "string" },
+        "color": { "type": "string" },
+        "startDate": { "type": "string" },
+        "datesCompleted": { "type": "array", "items": { "type": "string" } },
+        "datesFailed": { "type": "array", "items": { "type": "string" } },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["userId", "id", "name", "startDate"]
+    },
+    "FinanceTransaction": {
+      "title": "Finance Transaction",
+      "description": "Income or expense",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "id": { "type": "string" },
+        "amount": { "type": "number" },
+        "description": { "type": "string" },
+        "category": { "type": "string" },
+        "type": { "type": "string", "enum": ["receita", "despesa"] },
+        "date": { "type": "string" },
+        "monthYear": { "type": "string" },
+        "createdAt": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["userId", "id", "amount", "type", "date"]
+    },
+    "Task": {
+      "title": "Task",
+      "description": "A task created by the user",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "id": { "type": "string" },
+        "titulo": { "type": "string" },
+        "descricao": { "type": "string" },
+        "data": { "type": "string" },
+        "hora": { "type": "string" },
+        "lembreteMinutos": { "type": "number" },
+        "prioridade": { "type": "string", "enum": ["baixa", "media", "alta"] },
+        "status": { "type": "string", "enum": ["pendente", "concluida", "nao_cumprida"] },
+        "repeticao": { "type": "string", "enum": ["nenhuma", "diaria", "semanal", "mensal"] },
+        "dataConclusao": { "type": "string" },
+        "motivoNaoCumprida": { "type": "string" },
+        "createdAt": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["userId", "id", "titulo", "data", "status"]
+    },
+    "Vicio": {
+      "title": "Vicio",
+      "description": "Addiction tracker",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "startDate": { "type": "string" },
+        "savingsPerDay": { "type": "number" },
+        "lastRelapse": { "type": "string" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["userId", "id", "name", "startDate"]
+    },
+    "Goal": {
+      "title": "Goal",
+      "description": "User goal",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "id": { "type": "string" },
+        "titulo": { "type": "string" },
+        "descricao": { "type": "string" },
+        "area": { "type": "string" },
+        "prazo": { "type": "string" },
+        "prioridade": { "type": "string", "enum": ["baixa", "media", "alta"] },
+        "tipoProgresso": { "type": "string", "enum": ["milestones", "manual", "tarefas", "financeiro", "habitos"] },
+        "progressoAtual": { "type": "number" },
+        "metaTotal": { "type": "number" },
+        "milestones": { "type": "array" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["userId", "id", "titulo", "prazo", "metaTotal"]
+    },
+    "AppState": {
+      "title": "Module App State",
+      "description": "Serialized JSON state for a user module (learning, vision board, journal, reflections, weekly reviews, routines, shopping list, notification rules, etc.)",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "key": { "type": "string", "maxLength": 80 },
+        "payload": { "type": "string", "maxLength": 900000 },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["userId", "key", "payload", "updatedAt"]
+    },
+    "UserMedia": {
+      "title": "User Compressed Media",
+      "description": "Compressed image data URL stored in its own document so module state docs stay compact and under 1MB",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "id": { "type": "string", "maxLength": 128 },
+        "dataUrl": { "type": "string", "maxLength": 900000 },
+        "mimeType": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["userId", "id", "dataUrl", "mimeType", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "User" },
+      "description": "User profiles"
+    },
+    "/habits/{habitId}": {
+      "schema": { "$ref": "Habit" },
+      "description": "Habits collection"
+    },
+    "/finance_transactions/{transactionId}": {
+      "schema": { "$ref": "FinanceTransaction" },
+      "description": "Finance transactions collection"
+    },
+    "/tasks/{taskId}": {
+      "schema": { "$ref": "Task" },
+      "description": "Tasks collection"
+    },
+    "/vicios/{vicioId}": {
+      "schema": { "$ref": "Vicio" },
+      "description": "Vicios collection"
+    },
+    "/goals/{goalId}": {
+      "schema": { "$ref": "Goal" },
+      "description": "Goals collection"
+    },
+    "/users/{userId}/app_state/{stateKey}": {
+      "schema": { "$ref": "AppState" },
+      "description": "Owner-scoped module state documents for full cloud backup and cross-device sync"
+    },
+    "/users/{userId}/media/{mediaId}": {
+      "schema": { "$ref": "UserMedia" },
+      "description": "Owner-scoped compressed images (custom avatar and vision board photos)"
+    }
+  }
+}

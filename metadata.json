@@ -1,0 +1,8 @@
+{
+  "name": "LifeHub",
+  "description": "Aplicativo mobile completo focado em gestão total da vida do usuário, com design glassmorphism premium.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

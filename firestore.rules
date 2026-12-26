@@ -1,0 +1,218 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // Since we're using top level collections with userId, we check incoming().userId == request.auth.uid
+    function hasUserId() {
+      return incoming().userId == request.auth.uid;
+    }
+
+    match /users/{userId} {
+      function isValidUser(data) {
+        return data.keys().hasAll(['email', 'createdAt'])
+            && data.email is string
+            && (data.name == null || data.name is string)
+            && (data.photoUrl == null || data.photoUrl is string)
+            && (data.currency == null || data.currency is string)
+            && (data.financeLimit == null || data.financeLimit is number)
+            && data.createdAt is number
+            && (data.lastLogin == null || data.lastLogin is number);
+      }
+
+      allow get: if isOwner(userId);
+      allow list: if false; // Users cannot list other users
+      allow create: if isOwner(userId) && isValidId(userId) && isValidUser(incoming());
+      allow update: if isOwner(userId) && isValidUser(incoming()) && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'name', 'photoUrl', 'currency', 'financeLimit', 'lastLogin']);
+      allow delete: if isOwner(userId);
+
+      match /app_state/{stateKey} {
+        function isValidAppState(data) {
+          return data.keys().hasAll(['userId', 'key', 'payload', 'updatedAt'])
+              && data.keys().hasOnly(['userId', 'key', 'payload', 'updatedAt'])
+              && data.userId == request.auth.uid
+              && data.key is string
+              && data.key.size() >= 1
+              && data.key.size() <= 80
+              && data.key == stateKey
+              && data.payload is string
+              && data.payload.size() <= 900000
+              && data.updatedAt is number;
+        }
+
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(stateKey);
+        allow create: if isOwner(userId) && isValidId(stateKey) && isValidAppState(incoming());
+        allow update: if isOwner(userId) && isValidId(stateKey) && isValidAppState(incoming()) && incoming().diff(existing()).affectedKeys().hasOnly(['payload', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(stateKey);
+      }
+
+      match /media/{mediaId} {
+        function isValidMedia(data) {
+          return data.keys().hasAll(['userId', 'id', 'dataUrl', 'mimeType', 'updatedAt'])
+              && data.keys().hasOnly(['userId', 'id', 'dataUrl', 'mimeType', 'updatedAt'])
+              && data.userId == request.auth.uid
+              && data.id is string
+              && data.id.size() >= 1
+              && data.id.size() <= 128
+              && data.id == mediaId
+              && data.dataUrl is string
+              && data.dataUrl.size() <= 900000
+              && data.mimeType is string
+              && data.mimeType.size() <= 64
+              && data.updatedAt is number;
+        }
+
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(mediaId);
+        allow create: if isOwner(userId) && isValidId(mediaId) && isValidMedia(incoming());
+        allow update: if isOwner(userId) && isValidId(mediaId) && isValidMedia(incoming()) && incoming().diff(existing()).affectedKeys().hasOnly(['dataUrl', 'mimeType', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(mediaId);
+      }
+    }
+
+    match /habits/{habitId} {
+      function isValidHabit(data) {
+        return data.keys().hasAll(['userId', 'id', 'name', 'startDate'])
+            && data.userId == request.auth.uid
+            && (data.id is string || data.id is int || data.id is number)
+            && data.name is string
+            && (!('frequency' in data) || data.frequency is string)
+            && (!('time' in data) || data.time is string)
+            && (!('timeOfDay' in data) || data.timeOfDay is string)
+            && (!('icon' in data) || data.icon is string)
+            && (!('color' in data) || data.color is string)
+            && data.startDate is string
+            && (!('datesCompleted' in data) || (data.datesCompleted is list && data.datesCompleted.size() <= 10000))
+            && (!('datesFailed' in data) || (data.datesFailed is list && data.datesFailed.size() <= 10000))
+            && (!('currentStreak' in data) || data.currentStreak is number)
+            && (!('bestStreak' in data) || data.bestStreak is number)
+            && (!('lastCompletedDate' in data) || data.lastCompletedDate == null || data.lastCompletedDate is string)
+            && (!('categoria' in data) || data.categoria == null || data.categoria is string)
+            && (!('updatedAt' in data) || data.updatedAt is number);
+      }
+
+      allow read: if isSignedIn() && (('userId' in resource.data && resource.data.userId == request.auth.uid) || !('userId' in resource.data));
+      allow create: if isSignedIn() && isValidId(habitId) && isValidHabit(incoming());
+      allow update: if isSignedIn() && (('userId' in resource.data && resource.data.userId == request.auth.uid) || !('userId' in resource.data)) && isValidHabit(incoming());
+      allow delete: if isSignedIn() && (('userId' in resource.data && resource.data.userId == request.auth.uid) || !('userId' in resource.data));
+    }
+
+    match /finance_transactions/{transactionId} {
+      function isValidTransaction(data) {
+        return data.keys().hasAll(['userId', 'id', 'amount', 'type', 'date'])
+            && data.userId == request.auth.uid
+            && (data.id is string || data.id is int || data.id is number)
+            && data.amount is number
+            && (!('description' in data) || data.description == null || data.description is string)
+            && (!('category' in data) || data.category == null || data.category is string)
+            && data.type in ['receita', 'despesa']
+            && data.date is string
+            && (!('monthYear' in data) || data.monthYear == null || data.monthYear is string)
+            && (!('createdAt' in data) || data.createdAt == null || data.createdAt is number)
+            && (!('updatedAt' in data) || data.updatedAt == null || data.updatedAt is number);
+      }
+
+      allow read: if isSignedIn() && (('userId' in resource.data && resource.data.userId == request.auth.uid) || !('userId' in resource.data));
+      allow create: if isSignedIn() && isValidId(transactionId) && isValidTransaction(incoming());
+      allow update: if isSignedIn() && (('userId' in resource.data && resource.data.userId == request.auth.uid) || !('userId' in resource.data)) && isValidTransaction(incoming());
+      allow delete: if isSignedIn() && (('userId' in resource.data && resource.data.userId == request.auth.uid) || !('userId' in resource.data));
+    }
+
+    match /tasks/{taskId} {
+      function isValidTask(data) {
+        return data.keys().hasAll(['userId', 'id', 'titulo', 'data', 'status'])
+            && data.userId == request.auth.uid
+            && (data.id is string || data.id is int || data.id is number)
+            && data.titulo is string
+            && (!('descricao' in data) || data.descricao == null || data.descricao is string)
+            && data.data is string
+            && (!('hora' in data) || data.hora == null || data.hora is string)
+            && (!('lembreteMinutos' in data) || data.lembreteMinutos == null || data.lembreteMinutos is number)
+            && (!('prioridade' in data) || data.prioridade == null || data.prioridade in ['baixa', 'media', 'alta'])
+            && data.status in ['pendente', 'concluida', 'nao_cumprida']
+            && (!('repeticao' in data) || data.repeticao == null || data.repeticao in ['nenhuma', 'diaria', 'semanal', 'mensal'])
+            && (!('dataConclusao' in data) || data.dataConclusao == null || data.dataConclusao is string)
+            && (!('categoria' in data) || data.categoria == null || data.categoria is string)
+            && (!('motivoNaoCumprida' in data) || data.motivoNaoCumprida == null || data.motivoNaoCumprida is string)
+            && (!('createdAt' in data) || data.createdAt == null || data.createdAt is number)
+            && (!('updatedAt' in data) || data.updatedAt == null || data.updatedAt is number);
+      }
+
+      allow read: if isSignedIn() && (('userId' in resource.data && resource.data.userId == request.auth.uid) || !('userId' in resource.data));
+      allow create: if isSignedIn() && isValidId(taskId) && isValidTask(incoming());
+      allow update: if isSignedIn() && (('userId' in resource.data && resource.data.userId == request.auth.uid) || !('userId' in resource.data)) && isValidTask(incoming());
+      allow delete: if isSignedIn() && (('userId' in resource.data && resource.data.userId == request.auth.uid) || !('userId' in resource.data));
+    }
+
+    match /vicios/{vicioId} {
+      function isValidVicio(data) {
+        return data.keys().hasAll(['userId', 'id', 'name', 'startDate'])
+            && data.userId == request.auth.uid
+            && (data.id is string || data.id is int || data.id is number)
+            && data.name is string
+            && data.startDate is string
+            && (!('savingsPerDay' in data) || data.savingsPerDay == null || data.savingsPerDay is number)
+            && (!('lastRelapse' in data) || data.lastRelapse == null || data.lastRelapse is string)
+            && (!('bestStreak' in data) || data.bestStreak is number)
+            && (!('totalRelapses' in data) || data.totalRelapses is number)
+            && (!('reason' in data) || data.reason == null || data.reason is string)
+            && (!('categoria' in data) || data.categoria == null || data.categoria is string)
+            && (!('updatedAt' in data) || data.updatedAt == null || data.updatedAt is number);
+      }
+
+      allow read: if isSignedIn() && (('userId' in resource.data && resource.data.userId == request.auth.uid) || !('userId' in resource.data));
+      allow create: if isSignedIn() && isValidId(vicioId) && isValidVicio(incoming());
+      allow update: if isSignedIn() && (('userId' in resource.data && resource.data.userId == request.auth.uid) || !('userId' in resource.data)) && isValidVicio(incoming());
+      allow delete: if isSignedIn() && (('userId' in resource.data && resource.data.userId == request.auth.uid) || !('userId' in resource.data));
+    }
+
+    match /goals/{goalId} {
+      function isValidGoal(data) {
+        return data.keys().hasAll(['userId', 'id', 'titulo', 'prazo', 'metaTotal'])
+            && data.userId == request.auth.uid
+            && (data.id is string || data.id is int || data.id is number)
+            && data.titulo is string
+            && (!('descricao' in data) || data.descricao == null || data.descricao is string)
+            && (!('area' in data) || data.area == null || data.area is string)
+            && data.prazo is string
+            && (!('prioridade' in data) || data.prioridade == null || data.prioridade in ['baixa', 'media', 'alta'])
+            && (!('tipoProgresso' in data) || data.tipoProgresso == null || data.tipoProgresso in ['milestones', 'manual', 'tarefas', 'financeiro', 'habitos'])
+            && (!('progressoAtual' in data) || data.progressoAtual == null || data.progressoAtual is number || data.progressoAtual is int || data.progressoAtual is float)
+            && (data.metaTotal is number || data.metaTotal is int || data.metaTotal is float)
+            && (!('milestones' in data) || data.milestones == null || data.milestones is list)
+            && (!('categoria' in data) || data.categoria == null || data.categoria is string)
+            && (!('status' in data) || data.status == null || data.status is string)
+            && (!('updatedAt' in data) || data.updatedAt == null || data.updatedAt is number || data.updatedAt is int);
+      }
+
+      allow read: if isSignedIn() && (('userId' in resource.data && resource.data.userId == request.auth.uid) || !('userId' in resource.data));
+      allow create: if isSignedIn() && isValidId(goalId) && isValidGoal(incoming());
+      allow update: if isSignedIn() && (('userId' in resource.data && resource.data.userId == request.auth.uid) || !('userId' in resource.data)) && isValidGoal(incoming());
+      allow delete: if isSignedIn() && (('userId' in resource.data && resource.data.userId == request.auth.uid) || !('userId' in resource.data));
+    }
+  }
+}
